@@ -55,7 +55,15 @@ type ChamadaIA = {
   metricas?: Partial<MetricasIA>;
 };
 
-class FalhaTentativa extends Error {}
+// "transitoria" = problema passageiro do lado do Google (sobrecarga, limite,
+// demora, conexão). Vale esperar um pouco e tentar de novo.
+class FalhaTentativa extends Error {
+  transitoria: boolean;
+  constructor(mensagem: string, transitoria = false) {
+    super(mensagem);
+    this.transitoria = transitoria;
+  }
+}
 
 async function chamarUmModelo(
   modelo: string,
@@ -90,8 +98,8 @@ async function chamarUmModelo(
       }
     }
 
-    if (response.status === 429) throw new FalhaTentativa("limite gratuito de pedidos atingido (429)");
-    if (response.status === 503) throw new FalhaTentativa("Google sobrecarregado (503)");
+    if (response.status === 429) throw new FalhaTentativa("limite gratuito de pedidos atingido (429)", true);
+    if (response.status === 503) throw new FalhaTentativa("Google sobrecarregado (503)", true);
     if (response.status === 404) throw new FalhaTentativa("modelo não disponível para sua chave (404)");
     if (!response.ok) {
       const txt = await response.text();
@@ -100,10 +108,10 @@ async function chamarUmModelo(
     return await response.json();
   } catch (err: any) {
     if (err?.name === "AbortError") {
-      throw new FalhaTentativa(`não respondeu em ${Math.round(limiteMs / 1000)}s`);
+      throw new FalhaTentativa(`não respondeu em ${Math.round(limiteMs / 1000)}s`, true);
     }
     if (err instanceof FalhaTentativa) throw err;
-    throw new FalhaTentativa(`falha de conexão: ${err?.message ?? err}`);
+    throw new FalhaTentativa(`falha de conexão: ${err?.message ?? err}`, true);
   } finally {
     clearTimeout(relogio);
   }
@@ -171,35 +179,60 @@ export async function chamarIAJson<T = any>({
     },
   };
 
-  for (const modelo of modelos) {
-    const restante = PRAZO_TOTAL_MS - (Date.now() - inicio);
-    if (restante < 5000) {
-      historico.push(`${modelo}: não tentado (sem tempo restante)`);
-      break;
-    }
-    const t0 = Date.now();
-    try {
-      const data = await chamarUmModelo(modelo, corpo, Math.min(limitePorTentativaMs, restante));
-      const resultado = lerJson(data);
-      const seg = Math.round((Date.now() - t0) / 100) / 10;
-      historico.push(`${modelo}: OK em ${seg}s`);
+  // Se TODOS os modelos falharem por sobrecarga do Google (que costuma durar
+  // poucos segundos), espera um pouco e tenta a lista inteira de novo —
+  // enquanto ainda houver tempo dentro do prazo total.
+  const ESPERAS_ENTRE_RODADAS_MS = [4000, 8000, 12000];
+  let modelosAtivos = [...modelos];
 
-      const uso = data.usageMetadata ?? {};
-      const m: MetricasIA = {
-        segundosTotal: Math.round((Date.now() - inicio) / 100) / 10,
-        modeloUsado: modelo,
-        tentativas: historico,
-        tokensPensamento: uso.thoughtsTokenCount ?? 0,
-        tokensResposta: uso.candidatesTokenCount ?? 0,
-      };
-      console.log("[IA] diagnóstico:", JSON.stringify(m));
-      if (metricas) Object.assign(metricas, m);
-      return resultado as T;
-    } catch (err: any) {
-      const seg = Math.round((Date.now() - t0) / 100) / 10;
-      historico.push(`${modelo}: ${err.message} (${seg}s)`);
-      console.warn(`[IA] ${modelo} falhou: ${err.message}`);
+  for (let rodada = 0; rodada <= ESPERAS_ENTRE_RODADAS_MS.length; rodada++) {
+    let houveFalhaPassageira = false;
+
+    for (const modelo of [...modelosAtivos]) {
+      const restante = PRAZO_TOTAL_MS - (Date.now() - inicio);
+      if (restante < 5000) {
+        historico.push(`${modelo}: não tentado (sem tempo restante)`);
+        break;
+      }
+      const t0 = Date.now();
+      try {
+        const data = await chamarUmModelo(modelo, corpo, Math.min(limitePorTentativaMs, restante));
+        const resultado = lerJson(data);
+        const seg = Math.round((Date.now() - t0) / 100) / 10;
+        historico.push(`${modelo}: OK em ${seg}s`);
+
+        const uso = data.usageMetadata ?? {};
+        const m: MetricasIA = {
+          segundosTotal: Math.round((Date.now() - inicio) / 100) / 10,
+          modeloUsado: modelo,
+          tentativas: historico,
+          tokensPensamento: uso.thoughtsTokenCount ?? 0,
+          tokensResposta: uso.candidatesTokenCount ?? 0,
+        };
+        console.log("[IA] diagnóstico:", JSON.stringify(m));
+        if (metricas) Object.assign(metricas, m);
+        return resultado as T;
+      } catch (err: any) {
+        const seg = Math.round((Date.now() - t0) / 100) / 10;
+        historico.push(`${modelo}: ${err.message} (${seg}s)`);
+        console.warn(`[IA] ${modelo} falhou: ${err.message}`);
+        if (err instanceof FalhaTentativa && err.transitoria) {
+          houveFalhaPassageira = true;
+        } else {
+          // Erro que não é passageiro (ex.: modelo inexistente): não adianta insistir nele
+          modelosAtivos = modelosAtivos.filter((x) => x !== modelo);
+        }
+      }
     }
+
+    // Só vale esperar e tentar de novo se foi problema passageiro e ainda há tempo
+    if (!houveFalhaPassageira || modelosAtivos.length === 0) break;
+    const espera = ESPERAS_ENTRE_RODADAS_MS[rodada];
+    if (espera === undefined) break;
+    const restanteDepois = PRAZO_TOTAL_MS - (Date.now() - inicio);
+    if (restanteDepois < espera + 8000) break;
+    historico.push(`aguardando ${espera / 1000}s para tentar de novo`);
+    await new Promise((r) => setTimeout(r, espera));
   }
 
   if (metricas) {
