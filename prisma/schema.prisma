@@ -70,3 +70,18 @@ model Candidato {
 
   @@index([vagaId])
 }
+
+// ----------------------------------------------------------
+// PERFIL CULTURAL DA EMPRESA (um registro só, id = "empresa")
+// O RH preenche uma vez. A IA usa em TODA análise de currículo
+// para avaliar o fit cultural, além da aderência à vaga.
+// ----------------------------------------------------------
+model PerfilCultural {
+  id           String   @id @default("empresa")
+  nomeEmpresa  String?
+  descricao    String?  @db.Text  // como é trabalhar aqui (ritmo, ambiente, liderança)
+  valores      Json?              // [{ nome, comoObservar }]
+  pesoCultural Int      @default(20) // % do score final que vem do fit cultural
+  ativo        Boolean  @default(true)
+  atualizadoEm DateTime @default(now()) @updatedAt
+}

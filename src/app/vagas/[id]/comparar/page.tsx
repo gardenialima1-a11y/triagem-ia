@@ -51,6 +51,33 @@ function CompararConteudo({ vagaId }: { vagaId: string }) {
   const linhas: { label: string; render: (c: any) => React.ReactNode }[] = [
     { label: "Score geral", render: (c) => <BadgeAderencia score={c.scoreGeral} /> },
     {
+      label: "Aderência à vaga",
+      render: (c) => (c.analise?.scoreVaga ?? "—"),
+    },
+    {
+      label: "Fit cultural",
+      render: (c) => {
+        const fit = c.analise?.fitCultural;
+        if (c.analise?.scoreCultural === undefined || c.analise?.scoreCultural === null) {
+          return <span className="text-gray-400">—</span>;
+        }
+        return (
+          <div>
+            <span className="font-medium">{c.analise.scoreCultural}</span>
+            {fit?.valores?.length > 0 && (
+              <ul className="mt-1 space-y-0.5 text-xs text-gray-500">
+                {fit.valores.map((v: any, i: number) => (
+                  <li key={i}>
+                    {v.status === "evidenciado" ? "✅" : v.status === "parcial" ? "⚠️" : "❔"} {v.valor}: {v.nota}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      },
+    },
+    {
       label: "Status RH",
       render: (c) => (
         <span className="capitalize">{c.statusRH ? c.statusRH.replace("_", " ") : "—"}</span>

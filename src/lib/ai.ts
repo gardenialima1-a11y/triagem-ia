@@ -9,6 +9,8 @@
 // mexer neste arquivo — o resto do sistema não muda.
 // ==========================================================
 
+import type { PerfilCulturalDados } from "@/lib/perfilCultural";
+
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
 // ----------------------------------------------------------
@@ -310,8 +312,19 @@ Gere a Matriz Inteligente de Competências e Requisitos seguindo exatamente o fo
 export function promptAnalisarCurriculo(
   textoCurriculo: string,
   matrizVaga: any,
-  pesos: any
+  pesos: any,
+  perfilCultural?: PerfilCulturalDados | null
 ) {
+  const blocoCultural = perfilCultural ? montarBlocoCultural(perfilCultural) : "";
+  const formatoCultural = perfilCultural
+    ? `,
+  "fitCultural": {
+    "score": 0,
+    "resumo": "string (1-2 frases)",
+    "valores": [{"valor": "string (nome exato do valor da empresa)", "nota": 0, "status": "evidenciado|parcial|nao_identificado", "evidencia": "string ou null (trecho do currículo)", "confianca": "alta|media|baixa"}],
+    "perguntasCulturais": ["string (perguntas para investigar o fit cultural na entrevista)"]
+  }`
+    : "";
   return {
     system: `Você é um Recruiter Sênior especialista em análise de currículos por competências e evidências, atuando como Business Partner estratégico de RH.
 
@@ -334,7 +347,7 @@ ${JSON.stringify(matrizVaga, null, 2)}
 
 Pesos finais aprovados pelo RH:
 ${JSON.stringify(pesos, null, 2)}
-
+${blocoCultural}
 SEJA CONCISO (isso deixa a análise mais rápida e evita travamentos):
 - "responsabilidades": no máximo 2 frases por experiência; liste no máximo as 6 experiências mais recentes/relevantes.
 - Cada "justificativa", "evidencia" e "trechoEvidencia": no máximo 1 frase curta (até 25 palavras).
@@ -379,7 +392,7 @@ Responda SOMENTE com um JSON válido, sem texto antes ou depois, seguindo EXATAM
   "inconsistenciasPontosAValidar": ["string"],
   "forcaDasEvidenciasDeResultados": "alta|media|baixa",
   "perguntasEntrevistaPersonalizadas": ["string (perguntas específicas sobre este currículo)"],
-  "recomendacaoProximaEtapa": "recomendar|avaliar|nao_priorizar"
+  "recomendacaoProximaEtapa": "recomendar|avaliar|nao_priorizar"${formatoCultural}
 }`,
     prompt: `Texto extraído do currículo:
 """
@@ -388,4 +401,30 @@ ${textoCurriculo.slice(0, 15000)}
 
 Analise este currículo em relação à vaga e retorne o JSON completo conforme especificado.`,
   };
+}
+
+// ----------------------------------------------------------
+// BLOCO DO PERFIL CULTURAL (entra no prompt de análise do currículo
+// só quando o RH cadastrou e ativou o perfil cultural da empresa)
+// ----------------------------------------------------------
+function montarBlocoCultural(perfil: PerfilCulturalDados): string {
+  const valores = perfil.valores
+    .filter((v) => v.nome?.trim())
+    .map((v, i) => `${i + 1}. ${v.nome}${v.comoObservar ? ` — o que conta como evidência: ${v.comoObservar}` : ""}`)
+    .join("\n");
+
+  return `
+PERFIL CULTURAL DA EMPRESA${perfil.nomeEmpresa ? ` (${perfil.nomeEmpresa})` : ""}:
+${perfil.descricao ? `Como é trabalhar aqui: ${perfil.descricao}\n` : ""}Valores e comportamentos esperados:
+${valores}
+
+COMO AVALIAR O FIT CULTURAL (campo "fitCultural"):
+- Avalie CADA valor acima, na mesma ordem, usando o nome exato do valor.
+- Dê nota de 0 a 100 por valor, SOMENTE com base em evidências do currículo (cite o trecho).
+- Se o currículo não traz nenhuma informação sobre um valor, use status "nao_identificado", nota 50 (neutra) e confiança "baixa". Falta de informação NÃO é evidência contrária.
+- Só dê nota abaixo de 50 quando houver evidência concreta contrária ao valor (ex.: várias saídas com menos de 6 meses quando o valor é permanência). Mesmo assim, trate como "ponto a validar", nunca como conclusão.
+- "score" do fitCultural = média das notas dos valores.
+- Fit cultural NÃO é parecer com quem já trabalha na empresa. Nunca use gênero, idade, raça/cor, religião, orientação sexual, estado civil, filhos, gestação, saúde, atestados médicos, deficiência, aparência, origem, região ou estilo de vida.
+- Gere de 2 a 4 "perguntasCulturais" focadas nos valores com status "nao_identificado" ou "parcial", para o RH investigar na entrevista.
+`;
 }

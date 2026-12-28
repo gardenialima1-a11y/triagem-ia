@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { chamarIAJson, promptAnalisarCurriculo } from "@/lib/ai";
-import { calcularScoreFinal, statusSugerido, PESOS_PADRAO } from "@/lib/scoring";
+import {
+  calcularScoreFinal,
+  statusSugerido,
+  PESOS_PADRAO,
+  combinarComFitCultural,
+  mediaFitCultural,
+} from "@/lib/scoring";
+import { lerPerfilCultural, perfilValido } from "@/lib/perfilCultural";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -29,11 +36,16 @@ export async function POST(
 
   const pesos = (candidato.vaga.pesosAprovados as any) ?? PESOS_PADRAO;
 
+  // Perfil cultural da empresa (se o RH cadastrou e deixou ativo)
+  const perfil = await lerPerfilCultural();
+  const perfilAtivo = perfilValido(perfil) ? perfil : null;
+
   try {
     const { system, prompt } = promptAnalisarCurriculo(
       candidato.textoBruto,
       candidato.vaga.matrizCompetencias,
-      pesos
+      pesos,
+      perfilAtivo
     );
 
     // Cada modelo tem até 24s; se travar, passa para o próximo
@@ -44,7 +56,20 @@ export async function POST(
       maxTokens: 20000,
       limitePorTentativaMs: 24000,
     });
-    const scoreFinal = calcularScoreFinal(analise.scores, pesos);
+    // 1) aderência à vaga (competências), com os pesos aprovados pelo RH
+    const scoreVaga = calcularScoreFinal(analise.scores, pesos);
+
+    // 2) fit cultural (só quando há perfil ativo e a IA devolveu a avaliação)
+    const scoreCultural = perfilAtivo ? mediaFitCultural(analise.fitCultural) : null;
+    const pesoCulturalAplicado = scoreCultural !== null && perfilAtivo ? perfilAtivo.pesoCultural : 0;
+
+    // 3) score final = vaga + cultura, conforme o peso definido no perfil
+    const scoreFinal = combinarComFitCultural(scoreVaga, scoreCultural, pesoCulturalAplicado);
+
+    analise.scoreVaga = scoreVaga;
+    analise.scoreCultural = scoreCultural;
+    analise.pesoCulturalAplicado = pesoCulturalAplicado;
+    if (!perfilAtivo) delete analise.fitCultural;
 
     const atualizado = await prisma.candidato.update({
       where: { id: params.id },
@@ -55,7 +80,10 @@ export async function POST(
           experiencias: analise.experiencias,
         },
         analise,
-        perguntasEntrevista: analise.perguntasEntrevistaPersonalizadas ?? [],
+        perguntasEntrevista: [
+          ...(analise.perguntasEntrevistaPersonalizadas ?? []),
+          ...(analise.fitCultural?.perguntasCulturais ?? []),
+        ],
         scoreGeral: scoreFinal,
         statusRH: statusSugerido(scoreFinal),
         status: "analisado",

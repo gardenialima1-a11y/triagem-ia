@@ -15,8 +15,9 @@ Sistema de triagem, análise e ranqueamento estratégico de currículos com IA (
    - análise de trajetória e senioridade
    - alerta de sobrequalificação
    - perguntas de entrevista personalizadas
-6. Ranking automático de todos os candidatos da vaga.
-7. Você (RH) pode marcar "Recomendar / Avaliar / Não priorizar" e escrever observações — a IA nunca decide sozinha.
+6. Fit cultural: a IA compara o currículo com o Perfil Cultural da empresa (tela "Perfil cultural") e o score final junta aderência à vaga + cultura.
+7. Ranking automático de todos os candidatos da vaga.
+8. Você (RH) pode marcar "Recomendar / Avaliar / Não priorizar" e escrever observações — a IA nunca decide sozinha.
 
 ## O que NÃO está no MVP ainda (próximas etapas)
 
@@ -61,7 +62,7 @@ Podemos ir adicionando isso aos poucos, exatamente como fizemos no RH Intelligen
 3. Antes de clicar em "Deploy", abra **"Environment Variables"** e adicione:
    - `DATABASE_URL` → cole a connection string do Neon
    - `DIRECT_URL` → cole a mesma connection string do Neon
-   - `ANTHROPIC_API_KEY` → sua chave da Anthropic (console.anthropic.com → API Keys)
+   - `GEMINI_API_KEY` → sua chave do Google AI Studio (aistudio.google.com → Get API key)
 4. Clique em **"Deploy"**.
 
 ### Passo 5 — Criar as tabelas no banco

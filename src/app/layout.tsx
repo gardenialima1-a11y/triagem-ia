@@ -19,9 +19,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <span className="font-semibold text-gray-900">Triagem IA</span>
               <span className="text-xs text-gray-400 hidden sm:inline">Talent Screening</span>
             </Link>
-            <Link href="/vagas/nova" className="btn-primary text-sm">
-              + Nova vaga
-            </Link>
+            <div className="flex items-center gap-3">
+              <Link href="/perfil-cultural" className="btn-secondary text-sm">
+                Perfil cultural
+              </Link>
+              <Link href="/vagas/nova" className="btn-primary text-sm">
+                + Nova vaga
+              </Link>
+            </div>
           </div>
         </header>
         <main className="max-w-6xl mx-auto px-6 py-8">{children}</main>

@@ -54,6 +54,18 @@ export async function GET() {
       CREATE INDEX IF NOT EXISTS "Candidato_vagaId_idx" ON "Candidato"("vagaId");
     `);
 
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "PerfilCultural" (
+        "id" TEXT PRIMARY KEY DEFAULT 'empresa',
+        "nomeEmpresa" TEXT,
+        "descricao" TEXT,
+        "valores" JSONB,
+        "pesoCultural" INTEGER NOT NULL DEFAULT 20,
+        "ativo" BOOLEAN NOT NULL DEFAULT true,
+        "atualizadoEm" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
     return NextResponse.json({
       ok: true,
       mensagem: "Tabelas criadas com sucesso! Pode voltar para o sistema e usar normalmente.",

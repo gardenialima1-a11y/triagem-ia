@@ -85,3 +85,34 @@ export const PESOS_PADRAO: Pesos = {
   ferramentasSistemas: 10,
   certificacoes: 5,
 };
+
+/**
+ * Junta a aderência à vaga com o fit cultural.
+ * pesoCultural é a % que o fit cultural representa no score final (0 a 40).
+ * Exemplo com peso 20: final = 80% aderência à vaga + 20% fit cultural.
+ * Se não houver fit cultural, o score final é a própria aderência à vaga.
+ */
+export function combinarComFitCultural(
+  scoreVaga: number,
+  scoreCultural: number | null | undefined,
+  pesoCultural: number
+): number {
+  if (scoreCultural === null || scoreCultural === undefined || !Number.isFinite(scoreCultural)) {
+    return scoreVaga;
+  }
+  const p = Math.min(40, Math.max(0, pesoCultural)) / 100;
+  const cultural = Math.min(100, Math.max(0, scoreCultural));
+  return Math.round(scoreVaga * (1 - p) + cultural * p);
+}
+
+/** Recalcula a nota cultural como a média das notas por valor (não confia só no "score" da IA). */
+export function mediaFitCultural(fit: any): number | null {
+  const notas = Array.isArray(fit?.valores)
+    ? fit.valores.map((v: any) => Number(v?.nota)).filter((n: number) => Number.isFinite(n))
+    : [];
+  if (notas.length) {
+    return Math.round(notas.reduce((a: number, b: number) => a + b, 0) / notas.length);
+  }
+  const s = Number(fit?.score);
+  return Number.isFinite(s) ? Math.round(s) : null;
+}

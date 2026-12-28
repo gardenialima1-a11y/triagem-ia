@@ -67,6 +67,73 @@ export default function CandidatoPage({ params }: { params: { id: string } }) {
         <p className="text-gray-700 text-sm">{a.resumoExecutivo}</p>
       </div>
 
+      {/* Score final: aderência à vaga + fit cultural */}
+      {a.scoreCultural !== undefined && a.scoreCultural !== null && (
+        <div className="card p-6">
+          <h2 className="font-medium text-gray-900 mb-4">Como o score final foi calculado</h2>
+          <div className="grid sm:grid-cols-3 gap-4 text-center">
+            <div className="rounded-lg bg-gray-50 p-4">
+              <p className="text-xs text-gray-500">Aderência à vaga</p>
+              <p className="text-2xl font-semibold text-gray-900">{a.scoreVaga}</p>
+              <p className="text-xs text-gray-400">peso {100 - (a.pesoCulturalAplicado ?? 0)}%</p>
+            </div>
+            <div className="rounded-lg bg-gray-50 p-4">
+              <p className="text-xs text-gray-500">Fit cultural</p>
+              <p className="text-2xl font-semibold text-gray-900">{a.scoreCultural}</p>
+              <p className="text-xs text-gray-400">peso {a.pesoCulturalAplicado ?? 0}%</p>
+            </div>
+            <div className="rounded-lg bg-brand-50 p-4">
+              <p className="text-xs text-gray-500">Score final</p>
+              <p className="text-2xl font-semibold text-brand-700">{candidato.scoreGeral}</p>
+              <p className="text-xs text-gray-400">usado no ranking</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Fit cultural */}
+      {a.fitCultural?.valores?.length > 0 && (
+        <div className="card p-6">
+          <h2 className="font-medium text-gray-900 mb-1">Fit cultural</h2>
+          {a.fitCultural.resumo && (
+            <p className="text-sm text-gray-700 mb-4">{a.fitCultural.resumo}</p>
+          )}
+          <div className="space-y-3">
+            {a.fitCultural.valores.map((v: any, i: number) => (
+              <div key={i} className="border-b last:border-0 pb-3">
+                <div className="flex justify-between items-center text-sm mb-1">
+                  <span className="text-gray-800 font-medium">
+                    {v.status === "evidenciado" ? "✅" : v.status === "parcial" ? "⚠️" : "❔"} {v.valor}
+                  </span>
+                  <span className="text-gray-900 font-medium">{v.nota}</span>
+                </div>
+                <div className="w-full bg-gray-100 rounded-full h-2">
+                  <div className="bg-brand-500 h-2 rounded-full" style={{ width: `${v.nota}%` }} />
+                </div>
+                {v.evidencia ? (
+                  <p className="text-xs text-gray-500 italic mt-1">"{v.evidencia}"</p>
+                ) : (
+                  <p className="text-xs text-gray-400 mt-1">
+                    Sem informação no currículo: nota neutra. Investigar na entrevista.
+                  </p>
+                )}
+                <span className="text-xs text-gray-400">Confiança: {v.confianca}</span>
+              </div>
+            ))}
+          </div>
+          {a.fitCultural.perguntasCulturais?.length > 0 && (
+            <div className="mt-4 rounded-lg bg-gray-50 p-4">
+              <p className="text-sm font-medium text-gray-900 mb-2">Perguntas para investigar o fit cultural</p>
+              <ol className="space-y-1 list-decimal pl-5">
+                {a.fitCultural.perguntasCulturais.map((p: string, i: number) => (
+                  <li key={i} className="text-sm text-gray-700">{p}</li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Modo Análise Executiva (seção 46) */}
       {a.composicaoScore && (
         <div className="card p-6">

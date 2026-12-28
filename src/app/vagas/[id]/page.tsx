@@ -369,6 +369,11 @@ export default function DetalheVagaPage({ params }: { params: { id: string } }) 
                       </td>
                       <td className="py-3">
                         <BadgeAderencia score={c.scoreGeral} />
+                        {c.analise?.scoreCultural !== undefined && c.analise?.scoreCultural !== null && (
+                          <span className="text-xs text-gray-400 block mt-1">
+                            Vaga {c.analise.scoreVaga} · Cultura {c.analise.scoreCultural}
+                          </span>
+                        )}
                       </td>
                       <td className="py-3 capitalize">{c.statusRH?.replace("_", " ") || "—"}</td>
                       <td className="py-3">
