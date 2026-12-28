@@ -105,13 +105,23 @@ export function combinarComFitCultural(
   return Math.round(scoreVaga * (1 - p) + cultural * p);
 }
 
-/** Recalcula a nota cultural como a média das notas por valor (não confia só no "score" da IA). */
+/**
+ * Arruma as notas culturais e recalcula a média (não confia só no "score" da IA).
+ * Regra: valor sem evidência no currículo ("nao_identificado") vale sempre 50 (neutro).
+ */
 export function mediaFitCultural(fit: any): number | null {
-  const notas = Array.isArray(fit?.valores)
-    ? fit.valores.map((v: any) => Number(v?.nota)).filter((n: number) => Number.isFinite(n))
-    : [];
-  if (notas.length) {
-    return Math.round(notas.reduce((a: number, b: number) => a + b, 0) / notas.length);
+  if (Array.isArray(fit?.valores)) {
+    fit.valores = fit.valores.map((v: any) => {
+      let nota = Number(v?.nota);
+      if (v?.status === "nao_identificado") nota = 50;
+      if (!Number.isFinite(nota)) nota = 50;
+      return { ...v, nota: Math.round(Math.min(100, Math.max(0, nota))) };
+    });
+    if (fit.valores.length) {
+      const media = fit.valores.reduce((a: number, v: any) => a + v.nota, 0) / fit.valores.length;
+      fit.score = Math.round(media);
+      return fit.score;
+    }
   }
   const s = Number(fit?.score);
   return Number.isFinite(s) ? Math.round(s) : null;

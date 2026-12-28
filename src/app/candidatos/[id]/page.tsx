@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import BadgeAderencia from "@/components/BadgeAderencia";
+import { nomeCriterio } from "@/lib/criterios";
 
 export default function CandidatoPage({ params }: { params: { id: string } }) {
   const [candidato, setCandidato] = useState<any>(null);
@@ -142,7 +143,7 @@ export default function CandidatoPage({ params }: { params: { id: string } }) {
             {a.composicaoScore.map((c: any, i: number) => (
               <div key={i}>
                 <div className="flex justify-between text-sm mb-1">
-                  <span className="text-gray-600">{c.criterio}</span>
+                  <span className="text-gray-600">{nomeCriterio(c.criterio)}</span>
                   <span className="font-medium text-gray-900">{c.nota}</span>
                 </div>
                 <div className="w-full bg-gray-100 rounded-full h-2">
